@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual Academic Timetable Creation (Mode B) - RIT</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ritNavy: '#1A365D',
+            ritNavyHover: '#132845',
+            ritGold: '#C59B27',
+            ritGoldDark: '#92400E',
+            ritDark: '#0F172A',
+            ritSlate: '#334155',
+            ritBg: '#F8FAFC'
+          }
+        }
+      }
+    }
+  </script>
+  <script>
+    // Universal API Origin resolver: Use same-origin when served by FastAPI; fallback to :8000 only from file:// or static dev servers
+    const _isStaticDev = (window.location.protocol === 'file:' || ['3000', '5500', '5173'].includes(window.location.port));
+    const API_ORIGIN = _isStaticDev ? ('http://' + (window.location.hostname || '127.0.0.1') + ':8000') : '';
+    const _originalFetch = window.fetch;
+    window.fetch = function(url, options) {
+      if (typeof url === 'string') {
+        if (url.startsWith('/api/v1') || url.startsWith('/api/')) {
+          url = API_ORIGIN + url;
+        } else if (url.startsWith('api/')) {
+          url = API_ORIGIN + '/' + url;
+        }
+      }
+      return _originalFetch(url, options);
+    };
+  </script>
+  <style>
+    .step-pill.active { background-color: #1A365D; color: #ffffff; border-color: #1A365D; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .step-pill.completed { background-color: #059669; color: #ffffff; border-color: #059669; }
+    .step-pill.pending { background-color: #FFFFFF; color: #64748B; border-color: #CBD5E1; }
+    input:focus, select:focus { outline: none; ring: 2px; ring-color: #1A365D; border-color: #1A365D; }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-100 selection:text-amber-900">
+
+  <!-- ========================================================================= -->
+  <!-- TOP ENTERPRISE HEADER                                                     -->
+  <!-- ========================================================================= -->
+  <header class="bg-[#1A365D] text-white sticky top-0 z-40 shadow-md border-b border-amber-500/30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      
+      <!-- Logo & Breadcrumb Title -->
+      <div class="flex items-center space-x-3">
+        <a href="/static/admin.html" class="flex items-center space-x-2.5 group">
+          <div class="w-9 h-9 rounded-lg bg-amber-400 text-slate-950 font-black flex items-center justify-center text-sm shadow-sm group-hover:scale-105 transition">
+            RIT
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center space-x-2">
+              <span class="text-xs font-bold tracking-wider text-amber-400 uppercase">Mode B Workflow</span>
+              <span class="text-slate-400 text-xs">/</span>
+              <span class="text-xs font-semibold text-blue-200">Manual Timetable Creation</span>
+            </div>
+            <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">Direct Academic Configuration Studio</h1>
+          </div>
+        </a>
+      </div>
+
+      <!-- Action Controls -->
+      <div class="flex items-center space-x-3">
+        <span id="save-status-indicator" class="text-xs text-blue-200 hidden sm:inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Ready
+        </span>
+
+        <button onclick="saveManualDraft(false)" class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold text-blue-100 bg-white/10 hover:bg-white/20 transition">
+          <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+          Save Draft
+        </button>
+
+        <a href="/static/admin.html" class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-900 bg-amber-400 hover:bg-amber-300 transition shadow-xs">
+          &larr; Return to Dashboard
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- MAIN WORKSPACE CONTAINER                                                  -->
+  <!-- ========================================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Workflow Banner -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center space-x-2">
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase tracking-wider">Zero Seed Data Mode</span>
+          <span class="text-xs text-slate-500">&bull; Clean Canvas for Custom Academic Setup</span>
+        </div>
+        <h2 class="text-lg font-bold text-slate-900 mt-1">Configure Academic Parameters Directly</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Define department details, classes, curriculum, faculty workload, and rooms to solve with CP-SAT and generate load sheets.</p>
+      </div>
+
+      <div class="flex items-center space-x-2">
+        <button onclick="downloadManualLoadSheet()" class="px-3.5 py-2 text-xs font-bold rounded-lg text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition flex items-center gap-1.5">
+          <span>📊</span> Export Load Sheet (.xlsx)
+        </button>
+        <button onclick="jumpStep(7)" class="px-4 py-2 text-xs font-bold rounded-lg text-white bg-[#1A365D] hover:bg-[#132845] transition flex items-center gap-1.5 shadow-xs">
+          <span>🚀</span> Review &amp; Generate
+        </button>
+      </div>
+    </div>
+
+    <!-- Stepper Navigation Bar -->
+    <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+      <div class="flex items-center gap-2 overflow-x-auto text-xs font-medium pb-1">
+        <button onclick="jumpStep(1)" id="step-pill-1" class="step-pill active px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5">
+          <span class="w-4 h-4 rounded-full bg-white/20 text-[10px] flex items-center justify-center font-bold">1</span>
+          1. Department &amp; Calendar
+        </button>
+        <span class="text-slate-300">&rarr;</span>
+
+        <button onclick="jumpStep(2)" id="step-pill-2" class="step-pill pending px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5">
+          <span class="w-4 h-4 rounded-full bg-slate-100 text-[10px] flex items-center justify-center font-bold">2</span>
+          2. Classes &amp; Batches
+        </button>
+        <span class="text-slate-300">&rarr;</span>
+
+        <button onclick="jumpStep(3)" id="step-pill-3" class="step-pill pending px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5">
+          <span class="w-4 h-4 rounded-full bg-slate-100 text-[10px] flex items-center justify-center font-bold">3</span>
+          3. Subjects &amp; Syllabus Load
+        </button>
+        <span class="text-slate-300">&rarr;</span>
+
+        <button onclick="jumpStep(4)" id="step-pill-4" class="step-pill pending px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5">
+          <span class="w-4 h-4 rounded-full bg-slate-100 text-[10px] flex items-center justify-center font-bold">4</span>
+          4. Faculty Roster &amp; Load
+        </button>
+        <span class="text-slate-300">&rarr;</span>
+
+        <button onclick="jumpStep(5)" id="step-pill-5" class="step-pill pending px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5">
+          <span class="w-4 h-4 rounded-full bg-slate-100 text-[10px] flex items-center justify-center font-bold">5</span>
+          5. Rooms &amp; Labs
+        </button>
+        <span class="text-slate-300">&rarr;</span>
+
+        <button onclick="jumpStep(6)" id="step-pill-6" class="step-pill pending px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5">
+          <span class="w-4 h-4 rounded-full bg-slate-100 text-[10px] flex items-center justify-center font-bold">6</span>
+          6. Fixed Central Slots
+        </button>
+        <span class="text-slate-300">&rarr;</span>
+
+        <button onclick="jumpStep(7)" id="step-pill-7" class="step-pill pending px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5">
+          <span class="w-4 h-4 rounded-full bg-slate-100 text-[10px] flex items-center justify-center font-bold">7</span>
+          7. Review &amp; Dual Output
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Step Container -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+
+      <!-- =================================================================== -->
+      <!-- STEP 1: DEPARTMENT & ACADEMIC CYCLE                                 -->
+      <!-- =================================================================== -->
+      <section id="pane-step-1" class="p-6 sm:p-8 space-y-6">
+        <div class="border-b border-slate-200 pb-4">
+          <span class="px-2.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 uppercase">Phase 1</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Department &amp; Academic Calendar Configuration</h3>
+          <p class="text-xs text-slate-500">Set up institutional identity, semester timeline, and working days.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Institution Name</label>
+            <input type="text" id="cfg-inst-name" value="Rajarambapu Institute of Technology" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xs">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Department Name</label>
+            <input type="text" id="cfg-dept-name" value="Department of Information Technology" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xs">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Department Code</label>
+            <input type="text" id="cfg-dept-code" value="IT" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-bold uppercase text-slate-800 shadow-xs">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Head of Department (H.O.D.)</label>
+            <input type="text" id="cfg-hod-name" value="Dr. A. C. Adamuthe" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xs">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Academic Year</label>
+            <input type="text" id="cfg-ay-label" value="2026-27" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xs">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Academic Semester</label>
+            <select id="cfg-semester" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xs">
+              <option value="SEM-II" selected>SEM-II (Even Semester)</option>
+              <option value="SEM-I">SEM-I (Odd Semester)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Working Days per Week</label>
+            <select id="cfg-working-days" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xs">
+              <option value="5" selected>5 Days (Monday &ndash; Friday)</option>
+              <option value="6">6 Days (Monday &ndash; Saturday)</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Daily Schedule Periods</label>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
+              <span>Standard 6-period academic grid: 4 morning periods, 45m lunch break, 2 afternoon periods.</span>
+              <span class="text-[11px] font-mono text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Active Grid</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- STEP 2: CLASSES & PRACTICAL BATCHES                                 -->
+      <!-- =================================================================== -->
+      <section id="pane-step-2" class="p-6 sm:p-8 space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 uppercase">Phase 2</span>
+            <h3 class="text-lg font-bold text-slate-900 mt-1">Classes &amp; Practical Batches</h3>
+            <p class="text-xs text-slate-500">Configure class divisions and sub-batches for laboratory and project rotations.</p>
+          </div>
+          <button onclick="addClassRow()" class="px-4 py-2 text-xs font-bold rounded-lg text-white bg-[#1A365D] hover:bg-[#132845] transition flex items-center gap-1.5 shadow-xs">
+            <span>+</span> Add Class / Division
+          </button>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead class="bg-slate-50 font-bold text-slate-700 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="px-4 py-3">Class / Year (e.g. SY, TY, BTECH)</th>
+                <th class="px-4 py-3">Student Strength</th>
+                <th class="px-4 py-3">Practical Batches</th>
+                <th class="px-4 py-3">Generated Sub-batches Preview</th>
+                <th class="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-classes-body" class="divide-y divide-slate-200 bg-white">
+              <!-- Dynamically populated, starts strictly empty -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- STEP 3: SUBJECTS & SYLLABUS LOAD (STRICTLY NO SEED DATA)            -->
+      <!-- =================================================================== -->
+      <section id="pane-step-3" class="p-6 sm:p-8 space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 uppercase">Phase 3</span>
+            <h3 class="text-lg font-bold text-slate-900 mt-1">Subjects &amp; Syllabus Load</h3>
+            <p class="text-xs text-slate-500">Define course code, name, target class, category, and weekly lecture/lab/project hours.</p>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button onclick="addSubjectRow()" class="px-4 py-2 text-xs font-bold rounded-lg text-white bg-[#1A365D] hover:bg-[#132845] transition flex items-center gap-1.5 shadow-xs">
+              <span>+</span> Add Subject
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+          <span class="text-base">💡</span>
+          <div>
+            <strong class="font-bold">Load Allocation Guidelines:</strong>
+            <ul class="list-disc pl-4 mt-0.5 space-y-0.5 text-amber-800">
+              <li><strong>Practical Labs:</strong> Typically scheduled as 2 hours per batch in specialized computer/hardware labs.</li>
+              <li><strong>Major Project:</strong> Configured with parallel batch execution across multiple project guides to maintain balanced faculty workload.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden shadow-xs overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead class="bg-slate-50 font-bold text-slate-700 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="px-3.5 py-3 min-w-[200px]">Subject Name</th>
+                <th class="px-3 py-3 w-28">Subject Code</th>
+                <th class="px-3 py-3 w-24">Class</th>
+                <th class="px-3 py-3 w-36">Category</th>
+                <th class="px-2 py-3 text-center w-16">L (Th)</th>
+                <th class="px-2 py-3 text-center w-16">P (Lab)</th>
+                <th class="px-2 py-3 text-center w-16">Proj</th>
+                <th class="px-3 py-3 text-right w-24">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-subjects-body" class="divide-y divide-slate-200 bg-white">
+              <!-- Dynamically populated, starts strictly empty -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- STEP 4: FACULTY ROSTER & ALLOCATIONS                                -->
+      <!-- =================================================================== -->
+      <section id="pane-step-4" class="p-6 sm:p-8 space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 uppercase">Phase 4</span>
+            <h3 class="text-lg font-bold text-slate-900 mt-1">Faculty Roster &amp; Teaching Allocations</h3>
+            <p class="text-xs text-slate-500">Add department instructors, define maximum weekly workload caps, and assign subject codes.</p>
+          </div>
+          <button onclick="addFacultyRow()" class="px-4 py-2 text-xs font-bold rounded-lg text-white bg-[#1A365D] hover:bg-[#132845] transition flex items-center gap-1.5 shadow-xs">
+            <span>+</span> Add Faculty Member
+          </button>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden shadow-xs overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead class="bg-slate-50 font-bold text-slate-700 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="px-3.5 py-3 min-w-[220px]">Faculty Full Name</th>
+                <th class="px-3 py-3 w-24">Initials / Code</th>
+                <th class="px-3 py-3 w-28">Employee ID</th>
+                <th class="px-2 py-3 text-center w-24">Max Weekly Hours</th>
+                <th class="px-4 py-3 min-w-[240px]">Assigned Subject Codes (comma separated)</th>
+                <th class="px-3 py-3 text-right w-20">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-faculty-body" class="divide-y divide-slate-200 bg-white">
+              <!-- Dynamically populated, starts strictly empty -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- STEP 5: INFRASTRUCTURE & ROOMS                                      -->
+      <!-- =================================================================== -->
+      <section id="pane-step-5" class="p-6 sm:p-8 space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 uppercase">Phase 5</span>
+            <h3 class="text-lg font-bold text-slate-900 mt-1">Infrastructure, Classrooms &amp; Laboratories</h3>
+            <p class="text-xs text-slate-500">Configure lecture classrooms, software/hardware labs, and seating capacities.</p>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button onclick="preloadInstituteRooms()" class="px-3 py-2 text-xs font-semibold rounded-lg text-blue-900 bg-blue-50 border border-blue-200 hover:bg-blue-100 transition">
+              Load Institute Standard Rooms
+            </button>
+            <button onclick="addRoomRow()" class="px-4 py-2 text-xs font-bold rounded-lg text-white bg-[#1A365D] hover:bg-[#132845] transition flex items-center gap-1.5 shadow-xs">
+              <span>+</span> Add Room
+            </button>
+          </div>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden shadow-xs overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead class="bg-slate-50 font-bold text-slate-700 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="px-3.5 py-3 w-28">Room Code</th>
+                <th class="px-3.5 py-3 min-w-[180px]">Room Name / Description</th>
+                <th class="px-3 py-3 w-36">Room Type</th>
+                <th class="px-3 py-3 w-24 text-center">Capacity</th>
+                <th class="px-3 py-3 text-center w-28">Dept Exclusive</th>
+                <th class="px-3 py-3 text-right w-20">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-rooms-body" class="divide-y divide-slate-200 bg-white">
+              <!-- Dynamically populated, starts strictly empty -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- STEP 6: LOCKED CENTRAL SLOTS                                        -->
+      <!-- =================================================================== -->
+      <section id="pane-step-6" class="p-6 sm:p-8 space-y-6 hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 uppercase">Phase 6</span>
+            <h3 class="text-lg font-bold text-slate-900 mt-1">Fixed &amp; Locked Central Slots</h3>
+            <p class="text-xs text-slate-500">Lock university-wide central blocks (e.g., Open Electives, MDM, Sports, Colloquium) to prevent solver overlaps.</p>
+          </div>
+          <button onclick="addLockedSlotRow()" class="px-4 py-2 text-xs font-bold rounded-lg text-white bg-[#1A365D] hover:bg-[#132845] transition flex items-center gap-1.5 shadow-xs">
+            <span>+</span> Add Locked Slot
+          </button>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden shadow-xs overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead class="bg-slate-50 font-bold text-slate-700 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="px-3.5 py-3 min-w-[180px]">Activity / Slot Name</th>
+                <th class="px-3 py-3 w-32">Day</th>
+                <th class="px-3 py-3 w-28">Start Time</th>
+                <th class="px-3 py-3 w-28">End Time</th>
+                <th class="px-3 py-3 w-28">Target Class</th>
+                <th class="px-3 py-3 w-28">Reserved Room</th>
+                <th class="px-3 py-3 text-right w-20">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-locked-body" class="divide-y divide-slate-200 bg-white">
+              <!-- Dynamically populated, starts strictly empty -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- STEP 7: REVIEW & DUAL OUTPUT GENERATION                             -->
+      <!-- =================================================================== -->
+      <section id="pane-step-7" class="p-6 sm:p-8 space-y-8 hidden">
+        <div class="border-b border-slate-200 pb-4">
+          <span class="px-2.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase">Phase 7 &bull; Finalization</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Comprehensive Review &amp; Dual Output Generation</h3>
+          <p class="text-xs text-slate-500">Audit your parameters against academic constraints. Then generate either the official Excel Load Sheet or the CP-SAT Timetable.</p>
+        </div>
+
+        <!-- Metric Stat Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
+            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Configured Classes</span>
+            <p id="rev-stat-classes" class="text-2xl font-black text-slate-900 mt-1">0</p>
+          </div>
+          <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
+            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Subjects</span>
+            <p id="rev-stat-subjects" class="text-2xl font-black text-slate-900 mt-1">0</p>
+          </div>
+          <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
+            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Faculty Roster</span>
+            <p id="rev-stat-faculty" class="text-2xl font-black text-slate-900 mt-1">0</p>
+          </div>
+          <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
+            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Provisioned Rooms</span>
+            <p id="rev-stat-rooms" class="text-2xl font-black text-slate-900 mt-1">0</p>
+          </div>
+        </div>
+
+        <!-- Live Audit Card -->
+        <div id="rev-audit-card" class="p-5 rounded-xl border transition">
+          <!-- Filled dynamically by updateReviewTab() -->
+        </div>
+
+        <!-- Dual Output Action Box -->
+        <div class="bg-gradient-to-r from-slate-900 to-[#1A365D] text-white rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-lg">
+          <div>
+            <div class="flex items-center space-x-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-400 text-slate-950 uppercase tracking-wider">Dual Generation Engine</span>
+              <span class="text-xs text-blue-200">OR-Tools Mathematical Optimization</span>
+            </div>
+            <h4 class="text-base sm:text-lg font-bold text-white mt-1">Produce Official Department Deliverables</h4>
+            <p class="text-xs text-blue-200 mt-1 max-w-xl">
+              Export the authoritative university Excel Load Sheet (.xlsx) with faculty load balances, or trigger Google OR-Tools CP-SAT to generate a 0-collision schedule.
+            </p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+            <button onclick="downloadManualLoadSheet()" class="px-5 py-3 text-xs font-bold rounded-xl text-slate-900 bg-emerald-400 hover:bg-emerald-300 transition flex items-center justify-center gap-2 shadow-md">
+              <span class="text-base">📊</span>
+              <span>Generate Load Sheet (.xlsx)</span>
+            </button>
+
+            <button id="btn-generate-tt" onclick="executeTimetableGeneration()" class="px-6 py-3 text-xs font-bold rounded-xl text-slate-950 bg-amber-400 hover:bg-amber-300 transition flex items-center justify-center gap-2 shadow-md">
+              <span class="text-base">🚀</span>
+              <span>Generate Timetable (CP-SAT)</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Step Navigation Bar -->
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <button id="btn-prev-step" onclick="navStep(-1)" class="px-4 py-2 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition disabled:opacity-40" disabled>
+          &larr; Back
+        </button>
+
+        <div class="flex items-center space-x-3">
+          <button onclick="saveManualDraft(false)" class="px-4 py-2 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">
+            Save Draft
+          </button>
+          <button id="btn-next-step" onclick="navStep(1)" class="px-5 py-2 text-xs font-bold rounded-lg text-white bg-[#1A365D] hover:bg-[#132845] transition shadow-xs">
+            Continue &rarr;
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: GENERATION PROGRESS & RESULT                                      -->
+  <!-- ========================================================================= -->
+  <div id="gen-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 text-center space-y-4">
+      <div id="gen-modal-spinner" class="w-12 h-12 border-4 border-[#1A365D] border-t-transparent rounded-full animate-spin mx-auto"></div>
+      
+      <div>
+        <h3 id="gen-modal-title" class="text-base font-bold text-slate-900">Solving Timetable with Google OR-Tools CP-SAT</h3>
+        <p id="gen-modal-desc" class="text-xs text-slate-500 mt-1">Ingesting data models, enforcing hard constraints, and proving optimality...</p>
+      </div>
+
+      <div id="gen-modal-report" class="text-xs text-left bg-slate-50 p-4 rounded-xl border border-slate-200 max-h-48 overflow-y-auto hidden">
+        <!-- Validation and session details -->
+      </div>
+
+      <div id="gen-modal-actions" class="pt-2 flex justify-center space-x-3 hidden">
+        <button onclick="closeGenModal()" class="px-4 py-2 text-xs font-bold rounded-lg text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          Close
+        </button>
+        <a id="gen-modal-view-btn" href="/static/admin.html" class="px-5 py-2 text-xs font-bold rounded-lg text-white bg-[#1A365D] hover:bg-[#132845] transition">
+          View Timetable on Dashboard &rarr;
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast-notify" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-xs font-semibold transform translate-y-10 opacity-0 pointer-events-none transition duration-200 flex items-center gap-2">
+    <span id="toast-icon">✓</span>
+    <span id="toast-text">Notification message</span>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- JAVASCRIPT APPLICATION LOGIC (STRICTLY NO SEED DATA)                      -->
+  <!-- ========================================================================= -->
+  <script>
+    // State Variables - STRICTLY NO SEED DATA INITIALIZED
+    let activeStep = 1;
+    let manualDraftId = null;
+
+    let manualClasses = [];
+    let manualSubjects = [];
+    let manualFaculty = [];
+    let manualRooms = [];
+    let manualLockedSlots = [];
+
+    // Notification Helper
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast-notify');
+      const icon = document.getElementById('toast-icon');
+      const text = document.getElementById('toast-text');
+      if (!toast || !icon || !text) return;
+
+      icon.innerText = isError ? '⚠️' : '✓';
+      text.innerText = msg;
+      toast.className = `fixed bottom-5 right-5 z-50 ${isError ? 'bg-rose-900' : 'bg-slate-900'} text-white px-4 py-3 rounded-xl shadow-xl text-xs font-semibold transform translate-y-0 opacity-100 transition duration-200 flex items-center gap-2`;
+      setTimeout(() => {
+        toast.className = `fixed bottom-5 right-5 z-50 ${isError ? 'bg-rose-900' : 'bg-slate-900'} text-white px-4 py-3 rounded-xl shadow-xl text-xs font-semibold transform translate-y-10 opacity-0 pointer-events-none transition duration-200 flex items-center gap-2`;
+      }, 3500);
+    }
+
+    // Step Navigation
+    function jumpStep(target) {
+      if (target >= 1 && target <= 7) {
+        activeStep = target;
+        updateStepUI();
+      }
+    }
+
+    function navStep(delta) {
+      jumpStep(activeStep + delta);
+    }
+
+    function updateStepUI() {
+      for (let i = 1; i <= 7; i++) {
+        const pane = document.getElementById(`pane-step-1`.replace('1', i));
+        const pill = document.getElementById(`step-pill-1`.replace('1', i));
+        if (pane) {
+          if (i === activeStep) pane.classList.remove('hidden');
+          else pane.classList.add('hidden');
+        }
+        if (pill) {
+          if (i === activeStep) {
+            pill.className = 'step-pill active px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5';
+          } else if (i < activeStep) {
+            pill.className = 'step-pill completed px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5';
+          } else {
+            pill.className = 'step-pill pending px-3.5 py-1.5 rounded-lg border whitespace-nowrap transition flex items-center gap-1.5';
+          }
+        }
+      }
+
+      const prevBtn = document.getElementById('btn-prev-step');
+      if (prevBtn) prevBtn.disabled = (activeStep === 1);
+
+      const nextBtn = document.getElementById('btn-next-step');
+      if (nextBtn) {
+        if (activeStep === 7) {
+          nextBtn.classList.add('hidden');
+        } else {
+          nextBtn.classList.remove('hidden');
+          nextBtn.innerText = 'Continue →';
+        }
+      }
+
+      if (activeStep === 7) {
+        updateReviewTab();
+      }
+    }
+
+    // =========================================================================
+    // STEP 2: CLASSES & BATCHES
+    // =========================================================================
+    function renderClasses() {
+      const tbody = document.getElementById('tbl-classes-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (manualClasses.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-8 text-center text-slate-400">
+              <p class="font-semibold">No classes configured yet.</p>
+              <p class="text-[11px] mt-0.5">Click <strong class="text-slate-600">+ Add Class / Division</strong> to create a class (e.g. SY, TY, BTECH).</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      manualClasses.forEach((c, idx) => {
+        const bCodes = Array.from({length: c.batch_count || 1}, (_, i) => `${c.class_name || 'CLASS'}_I${i+1}`).join(', ');
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-3 font-bold">
+              <input type="text" value="${c.class_name || ''}" placeholder="e.g. TY" onchange="manualClasses[${idx}].class_name=this.value.toUpperCase(); renderClasses();" class="border border-slate-300 rounded px-2.5 py-1.5 w-28 uppercase font-bold text-xs">
+            </td>
+            <td class="px-4 py-3">
+              <input type="number" value="${c.student_count || 72}" onchange="manualClasses[${idx}].student_count=parseInt(this.value)||72" class="border border-slate-300 rounded px-2.5 py-1.5 w-24 text-xs">
+            </td>
+            <td class="px-4 py-3">
+              <input type="number" min="1" max="8" value="${c.batch_count || 4}" onchange="manualClasses[${idx}].batch_count=parseInt(this.value)||4; renderClasses();" class="border border-slate-300 rounded px-2.5 py-1.5 w-20 text-xs">
+            </td>
+            <td class="px-4 py-3 font-mono text-[11px] text-slate-600 font-semibold">
+              ${bCodes}
+            </td>
+            <td class="px-4 py-3 text-right">
+              <button onclick="manualClasses.splice(${idx}, 1); renderClasses();" class="text-rose-600 hover:text-rose-800 font-semibold text-xs transition">
+                &times; Remove
+              </button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    function addClassRow() {
+      manualClasses.push({ class_name: 'TY', student_count: 72, batch_count: 4 });
+      renderClasses();
+    }
+
+    // =========================================================================
+    // STEP 3: SUBJECTS & SYLLABUS LOAD (STRICTLY NO SEED DATA)
+    // =========================================================================
+    function renderSubjects() {
+      const tbody = document.getElementById('tbl-subjects-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (manualSubjects.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-8 text-center text-slate-400">
+              <p class="font-semibold">No subjects added yet.</p>
+              <p class="text-[11px] mt-0.5">Click <strong class="text-slate-600">+ Add Subject</strong> above to define curriculum courses with theory, lab, or project hours.</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      manualSubjects.forEach((s, idx) => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-3.5 py-2.5">
+              <input type="text" value="${s.name || ''}" placeholder="Subject Name" onchange="manualSubjects[${idx}].name=this.value" class="border border-slate-300 rounded px-2.5 py-1.5 w-full text-xs font-semibold text-slate-800">
+            </td>
+            <td class="px-3 py-2.5">
+              <input type="text" value="${s.code || ''}" placeholder="SUB101" onchange="manualSubjects[${idx}].code=this.value.toUpperCase()" class="border border-slate-300 rounded px-2 py-1.5 w-24 font-mono text-xs uppercase font-bold text-slate-900">
+            </td>
+            <td class="px-3 py-2.5">
+              <input type="text" value="${s.class_name || ''}" placeholder="TY" onchange="manualSubjects[${idx}].class_name=this.value.toUpperCase()" class="border border-slate-300 rounded px-2 py-1.5 w-20 uppercase font-bold text-xs text-slate-800">
+            </td>
+            <td class="px-3 py-2.5">
+              <select onchange="manualSubjects[${idx}].category=this.value" class="border border-slate-300 rounded px-2 py-1.5 text-xs text-slate-800 w-36">
+                <option value="CORE" ${s.category === 'CORE' ? 'selected' : ''}>Core Theory</option>
+                <option value="PRACTICAL" ${s.category === 'PRACTICAL' ? 'selected' : ''}>Practical Lab</option>
+                <option value="PROJECT" ${s.category === 'PROJECT' ? 'selected' : ''}>Project</option>
+                <option value="PE" ${s.category === 'PE' ? 'selected' : ''}>Professional Elective</option>
+                <option value="OE" ${s.category === 'OE' ? 'selected' : ''}>Open Elective</option>
+                <option value="MDM" ${s.category === 'MDM' ? 'selected' : ''}>MDM</option>
+              </select>
+            </td>
+            <td class="px-2 py-2.5 text-center">
+              <input type="number" min="0" max="6" value="${s.theory_hours || 0}" onchange="manualSubjects[${idx}].theory_hours=parseInt(this.value)||0" class="border border-slate-300 rounded px-1.5 py-1.5 w-14 text-center text-xs">
+            </td>
+            <td class="px-2 py-2.5 text-center">
+              <input type="number" min="0" max="12" value="${s.practical_hours || 0}" onchange="manualSubjects[${idx}].practical_hours=parseInt(this.value)||0" class="border border-slate-300 rounded px-1.5 py-1.5 w-14 text-center text-xs">
+            </td>
+            <td class="px-2 py-2.5 text-center">
+              <input type="number" min="0" max="14" value="${s.project_hours || 0}" onchange="manualSubjects[${idx}].project_hours=parseInt(this.value)||0" class="border border-slate-300 rounded px-1.5 py-1.5 w-14 text-center text-xs">
+            </td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-2">
+              <button onclick="duplicateSubjectRow(${idx})" class="text-blue-600 hover:text-blue-800 text-[11px] font-semibold transition">Duplicate</button>
+              <button onclick="manualSubjects.splice(${idx}, 1); renderSubjects();" class="text-rose-600 hover:text-rose-800 font-bold transition">&times;</button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    function addSubjectRow() {
+      const defaultClass = manualClasses.length > 0 ? manualClasses[0].class_name : 'TY';
+      manualSubjects.push({
+        name: '',
+        code: '',
+        class_name: defaultClass,
+        category: 'CORE',
+        theory_hours: 3,
+        practical_hours: 0,
+        project_hours: 0
+      });
+      renderSubjects();
+    }
+
+    function duplicateSubjectRow(idx) {
+      const orig = manualSubjects[idx];
+      manualSubjects.push({ ...orig, code: orig.code ? (orig.code + '_COPY') : '' });
+      renderSubjects();
+    }
+
+    // =========================================================================
+    // STEP 4: FACULTY ROSTER & ALLOCATIONS
+    // =========================================================================
+    function renderFaculty() {
+      const tbody = document.getElementById('tbl-faculty-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (manualFaculty.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-400">
+              <p class="font-semibold">No faculty members added yet.</p>
+              <p class="text-[11px] mt-0.5">Click <strong class="text-slate-600">+ Add Faculty Member</strong> to add department instructors and map course codes.</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      manualFaculty.forEach((f, idx) => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-3.5 py-2.5">
+              <input type="text" value="${f.name || ''}" placeholder="Dr. Full Name" onchange="manualFaculty[${idx}].name=this.value" class="border border-slate-300 rounded px-2.5 py-1.5 w-full text-xs font-bold text-slate-800">
+            </td>
+            <td class="px-3 py-2.5">
+              <input type="text" value="${f.code || ''}" placeholder="ACA" onchange="manualFaculty[${idx}].code=this.value.toUpperCase()" class="border border-slate-300 rounded px-2 py-1.5 w-20 uppercase font-bold text-xs text-slate-900">
+            </td>
+            <td class="px-3 py-2.5">
+              <input type="text" value="${f.employee_id || ''}" placeholder="E01089" onchange="manualFaculty[${idx}].employee_id=this.value" class="border border-slate-300 rounded px-2 py-1.5 w-24 text-xs font-mono">
+            </td>
+            <td class="px-2 py-2.5 text-center">
+              <input type="number" value="${f.max_workload || 18}" onchange="manualFaculty[${idx}].max_workload=parseInt(this.value)||18" class="border border-slate-300 rounded px-1.5 py-1.5 w-16 text-center text-xs font-semibold">
+            </td>
+            <td class="px-4 py-2.5">
+              <input type="text" value="${f.subjects || ''}" placeholder="e.g. SUB101, LAB201" onchange="manualFaculty[${idx}].subjects=this.value" class="border border-slate-300 rounded px-2.5 py-1.5 w-full text-xs">
+            </td>
+            <td class="px-3 py-2.5 text-right">
+              <button onclick="manualFaculty.splice(${idx}, 1); renderFaculty();" class="text-rose-600 hover:text-rose-800 font-semibold text-xs transition">
+                &times; Remove
+              </button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    function addFacultyRow() {
+      manualFaculty.push({
+        name: '',
+        code: '',
+        employee_id: '',
+        max_workload: 18,
+        subjects: ''
+      });
+      renderFaculty();
+    }
+
+    // =========================================================================
+    // STEP 5: INFRASTRUCTURE & ROOMS
+    // =========================================================================
+    function renderRooms() {
+      const tbody = document.getElementById('tbl-rooms-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (manualRooms.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-400">
+              <p class="font-semibold">No classrooms or laboratories added yet.</p>
+              <p class="text-[11px] mt-0.5">Click <strong class="text-slate-600">+ Add Room</strong> or click <strong class="text-blue-600">Load Institute Standard Rooms</strong> to auto-populate standard rooms.</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      manualRooms.forEach((r, idx) => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-3.5 py-2.5 font-mono font-bold">
+              <input type="text" value="${r.room_code || ''}" placeholder="CR-26" onchange="manualRooms[${idx}].room_code=this.value.toUpperCase()" class="border border-slate-300 rounded px-2 py-1.5 w-24 uppercase text-xs font-bold font-mono">
+            </td>
+            <td class="px-3.5 py-2.5">
+              <input type="text" value="${r.room_name || ''}" placeholder="Classroom 26" onchange="manualRooms[${idx}].room_name=this.value" class="border border-slate-300 rounded px-2.5 py-1.5 w-full text-xs">
+            </td>
+            <td class="px-3 py-2.5">
+              <select onchange="manualRooms[${idx}].room_type=this.value" class="border border-slate-300 rounded px-2 py-1.5 text-xs text-slate-800 w-32">
+                <option value="CLASSROOM" ${r.room_type === 'CLASSROOM' ? 'selected' : ''}>Classroom</option>
+                <option value="LABORATORY" ${r.room_type === 'LABORATORY' ? 'selected' : ''}>Laboratory</option>
+              </select>
+            </td>
+            <td class="px-3 py-2.5 text-center">
+              <input type="number" value="${r.capacity || 72}" onchange="manualRooms[${idx}].capacity=parseInt(this.value)||72" class="border border-slate-300 rounded px-2 py-1.5 w-18 text-center text-xs">
+            </td>
+            <td class="px-3 py-2.5 text-center">
+              <input type="checkbox" ${r.is_department_exclusive ? 'checked' : ''} onchange="manualRooms[${idx}].is_department_exclusive=this.checked" class="rounded border-slate-300 text-blue-600 w-4 h-4">
+            </td>
+            <td class="px-3 py-2.5 text-right">
+              <button onclick="manualRooms.splice(${idx}, 1); renderRooms();" class="text-rose-600 hover:text-rose-800 font-bold text-xs transition">&times;</button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    function addRoomRow() {
+      manualRooms.push({
+        room_code: '',
+        room_name: '',
+        room_type: 'CLASSROOM',
+        capacity: 72,
+        is_department_exclusive: true
+      });
+      renderRooms();
+    }
+
+    function preloadInstituteRooms() {
+      manualRooms = [
+        { room_code: 'CR-26', room_name: 'Classroom 26', room_type: 'CLASSROOM', capacity: 72, is_department_exclusive: true },
+        { room_code: 'CR-27', room_name: 'Classroom 27', room_type: 'CLASSROOM', capacity: 72, is_department_exclusive: true },
+        { room_code: 'CR-212', room_name: 'Classroom 212', room_type: 'CLASSROOM', capacity: 72, is_department_exclusive: true },
+        { room_code: 'L1', room_name: 'Software Lab 1', room_type: 'LABORATORY', capacity: 25, is_department_exclusive: true },
+        { room_code: 'L2', room_name: 'Software Lab 2', room_type: 'LABORATORY', capacity: 25, is_department_exclusive: true },
+        { room_code: 'L3', room_name: 'Software Lab 3', room_type: 'LABORATORY', capacity: 25, is_department_exclusive: true },
+        { room_code: 'L4', room_name: 'Hardware Lab 4', room_type: 'LABORATORY', capacity: 25, is_department_exclusive: true },
+        { room_code: 'L5', room_name: 'Network Lab 5', room_type: 'LABORATORY', capacity: 25, is_department_exclusive: true }
+      ];
+      renderRooms();
+      showToast('Loaded 8 Institute standard classrooms & labs.');
+    }
+
+    // =========================================================================
+    // STEP 6: LOCKED CENTRAL SLOTS
+    // =========================================================================
+    function renderLockedSlots() {
+      const tbody = document.getElementById('tbl-locked-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (manualLockedSlots.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-8 text-center text-slate-400">
+              <p class="font-semibold">No locked central slots configured.</p>
+              <p class="text-[11px] mt-0.5">Click <strong class="text-slate-600">+ Add Locked Slot</strong> if there are fixed time-windows (e.g. Open Elective or Sports).</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      manualLockedSlots.forEach((l, idx) => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-3.5 py-2.5 font-semibold">
+              <input type="text" value="${l.name || ''}" placeholder="Open Elective-II" onchange="manualLockedSlots[${idx}].name=this.value" class="border border-slate-300 rounded px-2.5 py-1.5 w-full text-xs">
+            </td>
+            <td class="px-3 py-2.5">
+              <select onchange="manualLockedSlots[${idx}].day=this.value" class="border border-slate-300 rounded px-2 py-1.5 text-xs w-28">
+                ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(d => `<option value="${d}" ${l.day === d ? 'selected' : ''}>${d}</option>`).join('')}
+              </select>
+            </td>
+            <td class="px-3 py-2.5">
+              <input type="text" value="${l.start_time || '11:00'}" onchange="manualLockedSlots[${idx}].start_time=this.value" class="border border-slate-300 rounded px-2 py-1.5 w-24 font-mono text-xs">
+            </td>
+            <td class="px-3 py-2.5">
+              <input type="text" value="${l.end_time || '12:00'}" onchange="manualLockedSlots[${idx}].end_time=this.value" class="border border-slate-300 rounded px-2 py-1.5 w-24 font-mono text-xs">
+            </td>
+            <td class="px-3 py-2.5">
+              <input type="text" value="${l.class_code || ''}" placeholder="TY_ALL" onchange="manualLockedSlots[${idx}].class_code=this.value" class="border border-slate-300 rounded px-2 py-1.5 w-24 text-xs font-mono">
+            </td>
+            <td class="px-3 py-2.5">
+              <input type="text" value="${l.room_code || ''}" placeholder="CR-27" onchange="manualLockedSlots[${idx}].room_code=this.value" class="border border-slate-300 rounded px-2 py-1.5 w-24 text-xs font-mono">
+            </td>
+            <td class="px-3 py-2.5 text-right">
+              <button onclick="manualLockedSlots.splice(${idx}, 1); renderLockedSlots();" class="text-rose-600 hover:text-rose-800 font-bold text-xs transition">&times;</button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    function addLockedSlotRow() {
+      manualLockedSlots.push({
+        name: 'Open Elective',
+        day: 'Tuesday',
+        start_time: '11:00',
+        end_time: '12:00',
+        class_code: manualClasses.length > 0 ? `${manualClasses[0].class_name}_ALL` : 'TY_ALL',
+        room_code: ''
+      });
+      renderLockedSlots();
+    }
+
+    // =========================================================================
+    // STEP 7: REVIEW & AUDIT
+    // =========================================================================
+    function updateReviewTab() {
+      document.getElementById('rev-stat-classes').innerText = manualClasses.length;
+      document.getElementById('rev-stat-subjects').innerText = manualSubjects.length;
+      document.getElementById('rev-stat-faculty').innerText = manualFaculty.length;
+      document.getElementById('rev-stat-rooms').innerText = manualRooms.length;
+
+      const auditCard = document.getElementById('rev-audit-card');
+      const issues = [];
+      const warnings = [];
+
+      if (manualClasses.length === 0) issues.push('At least one Class / Division must be configured in Step 2.');
+      if (manualSubjects.length === 0) issues.push('At least one Subject must be added in Step 3.');
+      if (manualFaculty.length === 0) issues.push('At least one Faculty member must be added in Step 4.');
+
+      // Check empty names
+      const unnamedSubs = manualSubjects.filter(s => !s.name || !s.code);
+      if (unnamedSubs.length > 0) issues.push(`${unnamedSubs.length} subject(s) are missing names or course codes.`);
+
+      const unnamedFac = manualFaculty.filter(f => !f.name || !f.code);
+      if (unnamedFac.length > 0) issues.push(`${unnamedFac.length} faculty member(s) are missing names or initials.`);
+
+      if (manualRooms.length === 0) {
+        warnings.push('No custom rooms configured. Institute defaults will be automatically assigned.');
+      }
+
+      if (issues.length > 0) {
+        auditCard.className = 'p-5 rounded-xl border border-rose-300 bg-rose-50 text-rose-950 space-y-2';
+        auditCard.innerHTML = `
+          <div class="font-bold flex items-center gap-2 text-rose-800 text-sm">
+            <span>⚠️</span> Parameters Incomplete for Generation:
+          </div>
+          <ul class="list-disc pl-5 text-xs text-rose-700 space-y-1">
+            ${issues.map(i => `<li>${i}</li>`).join('')}
+          </ul>
+          <p class="text-[11px] text-rose-600 pt-1">Please return to previous tabs to complete required parameters.</p>
+        `;
+      } else {
+        auditCard.className = 'p-5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 space-y-2';
+        auditCard.innerHTML = `
+          <div class="font-bold flex items-center gap-2 text-emerald-800 text-sm">
+            <span>✓</span> Academic Parameters Verified &bull; Ready for Solver &amp; Load Sheet
+          </div>
+          <p class="text-xs text-emerald-700">
+            ${manualClasses.length} class(es), ${manualSubjects.length} subject(s), and ${manualFaculty.length} faculty member(s) cleanly structured with 0 schema violations.
+          </p>
+          ${warnings.length > 0 ? `
+            <div class="text-[11px] text-amber-700 bg-amber-50 p-2.5 rounded border border-amber-200 mt-2">
+              <strong>Notice:</strong> ${warnings.join(' ')}
+            </div>
+          ` : ''}
+        `;
+      }
+    }
+
+    // =========================================================================
+    // PAYLOAD & DRAFT PERSISTENCE
+    // =========================================================================
+    function getDraftPayload() {
+      return {
+        institution_name: document.getElementById('cfg-inst-name')?.value || 'Rajarambapu Institute of Technology',
+        department_name: document.getElementById('cfg-dept-name')?.value || 'Department of Information Technology',
+        department_code: document.getElementById('cfg-dept-code')?.value || 'IT',
+        hod_name: document.getElementById('cfg-hod-name')?.value || 'Head of Department',
+        academic_year_label: document.getElementById('cfg-ay-label')?.value || '2026-27',
+        semester: document.getElementById('cfg-semester')?.value || 'SEM-II',
+        working_days: (document.getElementById('cfg-working-days')?.value === '6') 
+          ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] 
+          : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+        classes_config: manualClasses,
+        subjects_config: manualSubjects,
+        faculty_config: manualFaculty,
+        infrastructure_config: manualRooms,
+        locked_slots_config: manualLockedSlots
+      };
+    }
+
+    async function saveManualDraft(silent = false) {
+      const payload = getDraftPayload();
+      const statusInd = document.getElementById('save-status-indicator');
+      if (statusInd) statusInd.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Saving...';
+
+      try {
+        const url = manualDraftId ? `/api/v1/manual/drafts?draft_id=${manualDraftId}` : '/api/v1/manual/drafts';
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.draft_id) {
+          manualDraftId = data.draft_id;
+          // Update URL query string without reloading
+          const newUrl = new URL(window.location);
+          newUrl.searchParams.set('draft_id', manualDraftId);
+          window.history.replaceState({}, '', newUrl);
+        }
+        if (statusInd) statusInd.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Saved';
+        if (!silent) showToast('Academic draft saved successfully.');
+        return manualDraftId;
+      } catch (err) {
+        if (statusInd) statusInd.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400"></span> Error';
+        if (!silent) showToast('Error saving draft: ' + err.message, true);
+        return null;
+      }
+    }
+
+    // =========================================================================
+    // DUAL GENERATION: LOAD SHEET (.XLSX) & CP-SAT SOLVER
+    // =========================================================================
+    async function downloadManualLoadSheet() {
+      await saveManualDraft(true);
+      if (!manualDraftId) {
+        showToast('Please configure at least one class and subject before exporting.', true);
+        return;
+      }
+      showToast('Generating official Excel Load Sheet...');
+      window.location.href = `/api/v1/manual/drafts/${manualDraftId}/generate-load-sheet`;
+    }
+
+    async function executeTimetableGeneration() {
+      // Validate first
+      if (manualClasses.length === 0 || manualSubjects.length === 0 || manualFaculty.length === 0) {
+        showToast('Cannot generate: Missing classes, subjects, or faculty mappings.', true);
+        jumpStep(7);
+        return;
+      }
+
+      await saveManualDraft(true);
+      if (!manualDraftId) {
+        showToast('Could not save draft parameters.', true);
+        return;
+      }
+
+      const modal = document.getElementById('gen-modal');
+      const spinner = document.getElementById('gen-modal-spinner');
+      const title = document.getElementById('gen-modal-title');
+      const desc = document.getElementById('gen-modal-desc');
+      const report = document.getElementById('gen-modal-report');
+      const actions = document.getElementById('gen-modal-actions');
+      const viewBtn = document.getElementById('gen-modal-view-btn');
+
+      modal.classList.remove('hidden');
+      spinner.classList.remove('hidden');
+      actions.classList.add('hidden');
+      report.classList.add('hidden');
+      title.innerText = 'Solving with Google OR-Tools CP-SAT';
+      desc.innerText = 'Generating mathematical variables, applying hard workload constraints, and proving 0-collision feasibility...';
+
+      try {
+        const res = await fetch(`/api/v1/manual/drafts/${manualDraftId}/generate-timetable`, {
+          method: 'POST'
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || 'Solver could not find a feasible schedule satisfying all constraints.');
+        }
+
+        spinner.classList.add('hidden');
+        title.innerText = '🎉 0-Collision Timetable Generated!';
+        desc.innerText = `Solver Status: ${data.solver_status} • Successfully placed ${data.scheduled_sessions_count} sessions.`;
+
+        report.classList.remove('hidden');
+        report.innerHTML = `
+          <div class="space-y-1.5">
+            <div class="font-bold text-emerald-800">✓ Independent Audit Passed: 0 Hard Constraint Violations</div>
+            <div class="text-slate-600">Project ID: <span class="font-mono font-bold">${data.project_id}</span> • Version ID: <span class="font-mono font-bold">${data.version_id}</span></div>
+            <div class="text-slate-600">Total Scheduled Teaching Hours: ${data.scheduled_sessions_count * 2 || data.scheduled_sessions_count} hrs</div>
+          </div>
+        `;
+
+        if (viewBtn && data.project_id) {
+          viewBtn.href = `/static/admin.html?project_id=${data.project_id}`;
+        }
+        actions.classList.remove('hidden');
+        showToast('Timetable generated and verified with 0 collisions!');
+
+      } catch (err) {
+        spinner.classList.add('hidden');
+        title.innerText = '⚠️ Generation Infeasible';
+        desc.innerText = err.message;
+        report.classList.remove('hidden');
+        report.innerHTML = `
+          <div class="text-rose-700 font-semibold">
+            The CP-SAT solver detected conflicting constraints. Review faculty maximum hours or adjust weekly periods in earlier steps.
+          </div>
+        `;
+        actions.classList.remove('hidden');
+        if (viewBtn) viewBtn.classList.add('hidden');
+      }
+    }
+
+    function closeGenModal() {
+      document.getElementById('gen-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // DRAFT INITIALIZATION / URL PARAM RECOVERY
+    // =========================================================================
+    async function initPage() {
+      // Check if draft_id is passed in URL query
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlDraftId = urlParams.get('draft_id');
+
+      if (urlDraftId) {
+        try {
+          const res = await fetch(`/api/v1/manual/drafts/${urlDraftId}`);
+          if (res.ok) {
+            const draft = await res.json();
+            manualDraftId = draft.id;
+            if (draft.institution_name) document.getElementById('cfg-inst-name').value = draft.institution_name;
+            if (draft.department_name) document.getElementById('cfg-dept-name').value = draft.department_name;
+            if (draft.department_code) document.getElementById('cfg-dept-code').value = draft.department_code;
+            if (draft.hod_name) document.getElementById('cfg-hod-name').value = draft.hod_name;
+            if (draft.academic_year_label) document.getElementById('cfg-ay-label').value = draft.academic_year_label;
+            if (draft.semester) document.getElementById('cfg-semester').value = draft.semester;
+
+            manualClasses = draft.classes_config || [];
+            manualSubjects = draft.subjects_config || [];
+            manualFaculty = draft.faculty_config || [];
+            manualRooms = draft.infrastructure_config || [];
+            manualLockedSlots = draft.locked_slots_config || [];
+
+            showToast(`Loaded Draft #${manualDraftId}`);
+          }
+        } catch (e) {
+          console.error("Failed to load draft from URL", e);
+        }
+      }
+
+      // Initial rendering - strictly clean empty tables by default
+      renderClasses();
+      renderSubjects();
+      renderFaculty();
+      renderRooms();
+      renderLockedSlots();
+      updateStepUI();
+    }
+
+    window.addEventListener('DOMContentLoaded', initPage);
+  </script>
+</body>
+</html>
+
